@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Submit Invoice</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Georgia', serif; background: #e8e8e8; min-height: 100vh; padding: 40px 20px; }
+    .invoice-paper { max-width: 850px; margin: 0 auto; background: white; box-shadow: 0 4px 20px rgba(0,0,0,0.15); padding: 50px 60px; }
+    .invoice-header { text-align: center; border-bottom: 3px double #333; padding-bottom: 25px; margin-bottom: 30px; }
+    .invoice-header h1 { font-size: 36px; font-weight: bold; letter-spacing: 8px; color: #1a1a1a; }
+    .editable { background: #fffde7; border: 1px dashed #f9a825; padding: 6px 10px; min-height: 32px; outline: none; transition: all 0.2s; }
+    .editable:focus { background: #fff8c4; border-color: #f57f17; box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.2); }
+    .editable.error { border-color: #d32f2f; background: #ffebee; }
+    .error-msg { color: #d32f2f; font-size: 12px; margin-top: 4px; display: none; }
+    .error-msg.show { display: block; }
+    input.editable, select.editable, textarea.editable { font-family: inherit; font-size: inherit; width: 100%; resize: none; }
+    .date-row { text-align: right; margin-bottom: 25px; }
+    .date-row label { font-weight: bold; margin-right: 10px; }
+    .date-row input { width: 180px; }
+    .consultant-section { margin-bottom: 30px; }
+    .consultant-name { font-size: 20px; font-weight: bold; margin-bottom: 15px; }
+    .consultant-name input { font-size: 20px; font-weight: bold; }
+    .info-grid { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; }
+    .info-label { font-weight: bold; color: #444; padding-top: 6px; }
+    .recipient-box { background: #f5f5f5; border: 1px solid #ddd; padding: 20px; margin-bottom: 30px; }
+    .recipient-label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+    .recipient-name { font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+    .recipient-address { color: #444; white-space: pre-line; line-height: 1.6; }
+    .section { margin-bottom: 30px; }
+    .section-title { font-weight: bold; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; }
+    .description-box { background: #fafafa; border: 1px solid #e0e0e0; padding: 20px; }
+    .period-toggle { display: flex; gap: 20px; margin-bottom: 15px; }
+    .period-toggle label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .period-fields { display: flex; gap: 15px; align-items: center; }
+    .period-fields.hidden { display: none; }
+    .amount-section { background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%); border: 2px solid #333; padding: 25px; margin-bottom: 30px; }
+    .amount-row { display: flex; align-items: center; gap: 15px; }
+    .currency { font-size: 32px; font-weight: bold; }
+    .amount-input { font-size: 32px; font-weight: bold; width: 250px; text-align: right; }
+    .amount-words { margin-top: 10px; font-style: italic; color: #555; text-align: right; }
+    .bank-section { background: #fafafa; border: 1px solid #e0e0e0; padding: 20px; }
+    .bank-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .signature-section { margin-top: 50px; display: flex; justify-content: flex-end; }
+    .signature-box { text-align: center; width: 300px; }
+    .signature-tabs { display: flex; gap: 5px; margin-bottom: 15px; }
+    .signature-tab { flex: 1; padding: 8px; border: 1px solid #ddd; background: #f5f5f5; cursor: pointer; font-size: 12px; }
+    .signature-tab.active { background: #333; color: white; border-color: #333; }
+    .signature-area { border: 1px dashed #999; min-height: 100px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; background: white; }
+    .signature-canvas { cursor: crosshair; }
+    .signature-typed { font-family: 'Brush Script MT', cursive; font-size: 32px; padding: 10px; width: 100%; text-align: center; border: none; background: transparent; }
+    .signature-upload { display: none; }
+    .signature-preview { max-height: 80px; max-width: 100%; }
+    .signature-line { border-top: 1px solid #333; padding-top: 8px; font-size: 14px; }
+    .signature-controls { margin-top: 10px; }
+    .btn-clear { padding: 5px 15px; font-size: 12px; cursor: pointer; background: #fff; border: 1px solid #999; }
+    .submit-section { margin-top: 40px; text-align: center; border-top: 1px solid #ddd; padding-top: 30px; }
+    .btn-submit { background: #2e7d32; color: white; border: none; padding: 15px 50px; font-size: 18px; cursor: pointer; }
+    .btn-submit:hover { background: #1b5e20; }
+    .btn-submit:disabled { background: #999; cursor: not-allowed; }
+    .loading { display: none; margin-top: 20px; color: #666; }
+    .loading.show { display: block; }
+    .field-group { margin-bottom: 12px; }
+    @media (max-width: 768px) { .invoice-paper { padding: 30px 25px; } .bank-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="invoice-paper">
+    <div class="invoice-header"><h1>INVOICE</h1></div>
+    <div class="date-row">
+      <label>Date:</label>
+      <input type="date" class="editable" id="invoiceDate" required>
+      <div class="error-msg" id="invoiceDateError">Please select a date</div>
+    </div>
+    <div class="consultant-section">
+      <div class="consultant-name">
+        <input type="text" class="editable" id="consultantName" placeholder="Your Full Name" required>
+        <div class="error-msg" id="consultantNameError">Please enter your name</div>
+      </div>
+      <div class="info-grid">
+        <span class="info-label">Address:</span>
+        <div>
+          <textarea class="editable" id="consultantAddress" rows="3" placeholder="Your complete address"></textarea>
+          <div class="error-msg" id="consultantAddressError">Please enter your address</div>
+        </div>
+        <span class="info-label">PAN:</span>
+        <div>
+          <input type="text" class="editable" id="panNumber" placeholder="ABCDE1234F" maxlength="10" style="text-transform: uppercase;">
+          <div class="error-msg" id="panNumberError">Please enter a valid PAN number</div>
+        </div>
+      </div>
+    </div>
+    <div class="recipient-box">
+      <div class="recipient-label">Bill To:</div>
+      <div class="recipient-name">
+        <select class="editable" id="companySelect"><option value="">-- Select Company --</option></select>
+        <div class="error-msg" id="companySelectError">Please select a company</div>
+      </div>
+      <div class="recipient-address" id="companyAddress">Company address will appear here...</div>
+    </div>
+    <div class="section">
+      <div class="section-title">Services Rendered</div>
+      <div class="description-box">
+        <div class="field-group">
+          <div class="info-grid">
+            <span class="info-label">Service Type:</span>
+            <div>
+              <input type="text" class="editable" id="serviceType" placeholder="e.g., Software Development">
+              <div class="error-msg" id="serviceTypeError">Please enter the service type</div>
+            </div>
+          </div>
+        </div>
+        <div class="field-group">
+          <div class="info-grid">
+            <span class="info-label">Description:</span>
+            <div>
+              <textarea class="editable" id="serviceDescription" rows="4" placeholder="Detailed description of services..."></textarea>
+              <div class="error-msg" id="serviceDescriptionError">Please describe the services</div>
+            </div>
+          </div>
+        </div>
+        <div class="field-group">
+          <div class="info-grid">
+            <span class="info-label">Period:</span>
+            <div>
+              <div class="period-toggle">
+                <label><input type="radio" name="periodType" value="range" checked> Date Range</label>
+                <label><input type="radio" name="periodType" value="single"> Single Date</label>
+              </div>
+              <div class="period-fields" id="periodRange">
+                <input type="date" class="editable" id="periodFrom" style="width: 150px;"> <span>to</span>
+                <input type="date" class="editable" id="periodTo" style="width: 150px;">
+              </div>
+              <div class="period-fields hidden" id="periodSingle">
+                <input type="date" class="editable" id="periodSingleDate" style="width: 150px;">
+              </div>
+              <div class="error-msg" id="periodError">Please select the service period</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="amount-section">
+      <div class="amount-row">
+        <span class="currency">₹</span>
+        <input type="number" class="editable amount-input" id="amount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="error-msg" id="amountError">Please enter the amount</div>
+      <div class="amount-words" id="amountWords">Enter amount to see in words...</div>
+    </div>
+    <div class="section">
+      <div class="section-title">Bank Details</div>
+      <div class="bank-section">
+        <div class="bank-grid">
+          <div class="field-group"><div class="info-grid"><span class="info-label">Account Name:</span><div><input type="text" class="editable" id="bankName" placeholder="Account holder name"><div class="error-msg" id="bankNameError">Required</div></div></div></div>
+          <div class="field-group"><div class="info-grid"><span class="info-label">Bank:</span><div><input type="text" class="editable" id="bankBranch" placeholder="Bank name & branch"><div class="error-msg" id="bankBranchError">Required</div></div></div></div>
+          <div class="field-group"><div class="info-grid"><span class="info-label">IFSC Code:</span><div><input type="text" class="editable" id="ifscCode" placeholder="e.g., SBIN0001234" style="text-transform: uppercase;"><div class="error-msg" id="ifscCodeError">Required</div></div></div></div>
+          <div class="field-group"><div class="info-grid"><span class="info-label">Account No:</span><div><input type="text" class="editable" id="accountNumber" placeholder="Account number"><div class="error-msg" id="accountNumberError">Required</div></div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="signature-section">
+      <div class="signature-box">
+        <div class="signature-tabs">
+          <button class="signature-tab active" data-type="typed">Type</button>
+          <button class="signature-tab" data-type="draw">Draw</button>
+          <button class="signature-tab" data-type="upload">Upload</button>
+        </div>
+        <div class="signature-area" id="signatureArea">
+          <input type="text" class="signature-typed" id="signatureTyped" placeholder="Type your signature">
+          <canvas id="signatureCanvas" class="signature-canvas" width="280" height="100" style="display: none;"></canvas>
+          <img id="signaturePreview" class="signature-preview" style="display: none;">
+        </div>
+        <input type="file" id="signatureUpload" class="signature-upload" accept="image/*">
+        <div class="signature-controls"><button class="btn-clear" id="clearSignature">Clear</button></div>
+        <div class="signature-line" id="signatureName">Signature</div>
+        <div class="error-msg" id="signatureError">Please provide your signature</div>
+      </div>
+    </div>
+    <div class="submit-section">
+      <button class="btn-submit" id="submitBtn">Submit Invoice</button>
+      <div class="loading" id="loading">Processing your invoice...</div>
+    </div>
+  </div>
+  <script src="/js/invoice.js"></script>
+</body>
+</html>

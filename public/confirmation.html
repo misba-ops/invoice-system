@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Submitted</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .confirmation-card {
+      background: white;
+      padding: 50px;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+      text-align: center;
+      max-width: 500px;
+      width: 100%;
+    }
+    .success-icon {
+      width: 80px;
+      height: 80px;
+      background: #2e7d32;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 25px;
+    }
+    .success-icon svg {
+      width: 40px;
+      height: 40px;
+      fill: white;
+    }
+    h1 {
+      color: #2e7d32;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+    .message {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+    .invoice-details {
+      background: #f5f5f5;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 30px;
+      text-align: left;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    .detail-row:last-child {
+      border-bottom: none;
+    }
+    .detail-label {
+      color: #666;
+      font-size: 14px;
+    }
+    .detail-value {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .buttons {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+    }
+    .btn {
+      padding: 14px 28px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: #2e7d32;
+      color: white;
+      border: none;
+    }
+    .btn-primary:hover {
+      background: #1b5e20;
+    }
+    .btn-secondary {
+      background: white;
+      color: #333;
+      border: 2px solid #ddd;
+    }
+    .btn-secondary:hover {
+      border-color: #999;
+    }
+    .loading {
+      color: #666;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="confirmation-card">
+    <div id="content">
+      <div class="loading">Loading invoice details...</div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const invoiceId = window.location.pathname.split('/').pop();
+      
+      try {
+        const res = await fetch(`/api/invoices/${invoiceId}`);
+        const invoice = await res.json();
+        
+        if (!res.ok) {
+          throw new Error(invoice.error || 'Invoice not found');
+        }
+        
+        document.getElementById('content').innerHTML = `
+          <div class="success-icon">
+            <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          </div>
+          <h1>Invoice Submitted!</h1>
+          <p class="message">Your invoice has been successfully submitted and a PDF has been generated.</p>
+          
+          <div class="invoice-details">
+            <div class="detail-row">
+              <span class="detail-label">Invoice ID</span>
+              <span class="detail-value">#${invoice.id}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Consultant</span>
+              <span class="detail-value">${escapeHtml(invoice.consultant_name)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Date</span>
+              <span class="detail-value">${formatDate(invoice.invoice_date)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Company</span>
+              <span class="detail-value">${escapeHtml(invoice.company_name)}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Amount</span>
+              <span class="detail-value">₹${Number(invoice.amount).toLocaleString('en-IN')}</span>
+            </div>
+            <div class="detail-row">
+              <span class="detail-label">Status</span>
+              <span class="detail-value" style="color: #e65100;">Pending Review</span>
+            </div>
+          </div>
+          
+          <div class="buttons">
+            <a href="${invoice.pdf_path}" target="_blank" class="btn btn-primary">Download PDF</a>
+            <a href="/" class="btn btn-secondary">Submit Another</a>
+          </div>
+        `;
+      } catch (err) {
+        document.getElementById('content').innerHTML = `
+          <h1 style="color: #c62828;">Error</h1>
+          <p class="message">${err.message}</p>
+          <a href="/" class="btn btn-primary">Back to Invoice</a>
+        `;
+      }
+    });
+    
+    function formatDate(dateStr) {
+      return new Date(dateStr).toLocaleDateString('en-IN', { 
+        day: 'numeric', 
+        month: 'long', 
+        year: 'numeric' 
+      });
+    }
+    
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
